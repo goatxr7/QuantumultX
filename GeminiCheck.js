@@ -1,20 +1,23 @@
-/* Quantumult X | Gemini 节点检测 v1.1.0
+/* Quantumult X | Gemini 节点检测 v1.2.0
  * [task_local]
  * event-interaction https://raw.githubusercontent.com/goatxr7/QuantumultX/main/GeminiCheck.js, tag=Gemini 解锁查询, img-url=checkmark.seal.system, enabled=true
  * 不需要 MITM、账号、Cookie 或 API Key。
  * 地区 RPC: RegionRestrictionCheck (1-stream), K4WWud.
  * Region list: https://support.google.com/gemini/answer/13575153 (2026-12-02; personal web app)
+ * Anonymous diagnostics only: no claim of authenticated unlock.
+ * Page signals: Clash Verge Rev 2717aaa; subs-check-pro v3.6.3 gemini.go.
  * QX UI: crossutility/Quantumult-X/sample-fetch-opts-policy.js.
  */
 (function () {
   'use strict';
   var title = 'Gemini 解锁查询';
   var policy = typeof $environment !== 'undefined' && typeof $environment.params === 'string' ? $environment.params.trim() : '';
+  var selected = policy;
   var ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-  function fetch(url, method, body) {
+  function fetch(url, method, body, follow) {
     var start = Date.now();
     var req = {url: url, method: method || 'GET', headers: {'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9', 'Cache-Control': 'no-cache'}};
-    if (policy) req.opts = {policy: policy};
+    req.opts = {policy: policy, redirection: follow === true, 'auto-cookie': false};
     if (body !== undefined) {
       req.body = body;
       req.headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
@@ -22,7 +25,8 @@
       req.headers.Referer = 'https://gemini.google.com/';
     }
     return Promise.resolve().then(function () {return $task.fetch(req);}).then(function (r) {
-      return {code: Number(r.statusCode), body: String(r.body || ''), ms: Date.now()-start};
+      var headers=r.headers||{}, location=''; Object.keys(headers).forEach(function(k){if(k.toLowerCase()==='location')location=String(headers[k]);});
+      return {code: Number(r.statusCode), body: String(r.body || ''), location: location, ms: Date.now()-start};
     }, function (e) {
       return {code: 0, body: '', ms: Date.now()-start, error: String(e && (e.error || e.message) || e).slice(0, 180)};
     });
@@ -80,25 +84,70 @@
  for(let i=0;i<parts.length;i++){const tail=parts.slice(i).join(", "), country=aliases[tail]||tail;if(excluded.includes(country))return "excluded";if(supported.includes(country))return "supported";}
  return "unknown";
 }
-  function verdict(w,web,rpc,region,list) {
- const country=countryStatus(region,list);
- if(w.kind==="blocked")return "未解锁（网页地区限制）";
- if(w.kind==="risk")return "访问受限（403/429 或风控）";
- if(country==="excluded"&&rpc.code===200)return "未解锁（个人版地区不支持）";
- if(web.code===200&&rpc.code===200&&country==="supported")return "已解锁（地区检测通过）";
- if(!web.code||web.code!==200)return "检测失败（网页访问异常）";
- if(rpc.code!==200||!region)return "检测失败（未取得 Google 地区）";
- return "检测失败（地区未匹配官方名单）";
+  function pageSignals(body) {
+  var codes=[], patterns=[/\[1,null,null,\d+,\d+,\\?"([A-Z]{3})\\?"/g,/,2,1,200,\\?"([A-Z]{3})\\?"/g];
+  patterns.forEach(function(re){var m;while((m=re.exec(body))!==null){if(codes.indexOf(m[1])<0)codes.push(m[1]);}});
+  function flag(id,key) {var re=new RegExp("\\["+id+",null,(true|false),null,null,null,\\\\?\""+key+"\\\\?\"\\]");var m=body.match(re);return m?m[1]:"未识别";}
+  return {codes:codes,ed:flag("45700351","edHLke"),xg:flag("45631641","XgpeRd")};
+}
+  function evaluate(w,web,rpc,region,signals,google,ip,geo) {
+  var loc=String(web.location||"");
+  var blockedCodes=["CHN","RUS","BLR","CUB","IRN","PRK","SYR"];
+  var code=signals.codes.length===1?signals.codes[0]:"";
+  var flags=signals.ed==="true"&&signals.xg==="true";
+  if(w.kind==="blocked" || /[?&]p=no_access(?:[&#]|$)/i.test(loc))return "未解锁：服务明确拒绝";
+  if(w.kind==="risk" || /\/sorry(?:\/|\?|$)/i.test(loc)||google.code===429||/\/sorry(?:\/|\?|$)/i.test(google.location||""))return "访问受限：Google 风控或限流";
+  if(!web.code)return "检测失败：Gemini 网络异常";
+  if(/(?:https?:)?\/\/(?:[^/]+\.)?google\.com\.hk(?=[:/?#]|$)/i.test(google.location||""))return "高风险：Google 搜索跳转香港";
+  if(web.code!==200)return "网页未通过：HTTP "+web.code;
+  if(code&&blockedCodes.indexOf(code)>=0&&!flags)return "地区不支持：Gemini 页面标记 "+code;
+  if(geo==="excluded"&&!flags)return "地区不支持：Google 识别位置";
+  if(signals.codes.length>1)return "检测冲突：页面存在多个地区标记";
+  if(code&&blockedCodes.indexOf(code)>=0&&flags)return "检测冲突：地区与功能标记不一致";
+  if(geo==="excluded"&&flags)return "检测冲突：地区与功能标记不一致";
+  if(!ip)return "检测不完整：未取得出口 IP";
+  if(!code)return "仅连通：未识别 Gemini 页面地区标记";
+  if(!google.code||google.code>=400)return "检测不完整：Google 搜索探测异常";
+  if(geo==="supported"&&rpc.code===200&&flags)return "匿名预检通过：未验证实际对话";
+  if(geo==="supported"&&rpc.code===200)return "地区预检通过：缺少完整功能标记";
+  return "仅连通：地区或功能证据不足";
 }
   function describe(r) {return r.code ? 'HTTP '+r.code+' / '+r.ms+' ms' : (r.error || '请求失败')+' / '+r.ms+' ms';}
   function finish(message) {$done({title:title,message:message});}
   var rpcBody='f.req='+encodeURIComponent(JSON.stringify([[['K4WWud',JSON.stringify([[0],['en-US']]),null,'generic']]]));
-  Promise.all([
-    fetch('https://gemini.google.com/app?hl=en-US'),
-    fetch('https://gemini.google.com/_/BardChatUi/data/batchexecute','POST',rpcBody)
-  ]).then(function (results) {
-    var web=results[0], rpc=results[1], region=regionFromRPC(rpc.body), w=inspectWeb(web);
-    var result=verdict(w,web,rpc,region,supportedRegions);
-    finish(['节点：'+(policy || '当前分流路径（未指定节点）'), '结果：'+result, '','Gemini 网页：'+w.text, describe(web), '', 'Google 识别位置：'+(region || '未取得'), '地区接口：'+describe(rpc), '', '版本：v1.1.0（个人网页版地区检测）'].join('\n'));
-  }).catch(function(e){finish('节点：'+(policy || '当前分流路径')+'\n检测异常：'+String(e && e.message || e));});
+  function resolvePolicy() {
+    if (!selected) return Promise.reject(new Error('未指定节点，请从节点或策略组的交互菜单执行'));
+    if (typeof $configuration==='undefined' || typeof $configuration.sendMessage!=='function') return Promise.resolve(selected);
+    return Promise.resolve().then(function(){return $configuration.sendMessage({action:'get_policy_state'});}).then(function(r){
+      var chain=r&&r.ret&&r.ret[selected];
+      return Array.isArray(chain)&&chain.length&&typeof chain[chain.length-1]==='string'&&chain[chain.length-1] ? chain[chain.length-1] : selected;
+    },function(){return selected;});
+  }
+  function geminiPage(url,depth) {
+    return fetch(url).then(function(r){
+      var loc=r.location||'';
+      if (r.code>=300&&r.code<400&&depth<3&&!/[?&]p=no_access(?:[&#]|$)/i.test(loc)) {
+        if(/^\/(?!\/)/.test(loc)&&!/^\/sorry(?:\/|\?|$)/i.test(loc))return geminiPage('https://gemini.google.com'+loc,depth+1);
+        if(/^https:\/\/gemini\.google\.com(?:\/|$)/i.test(loc)&&!/^https:\/\/gemini\.google\.com\/sorry(?:\/|\?|$)/i.test(loc))return geminiPage(loc,depth+1);
+      }
+      return r;
+    });
+  }
+  resolvePolicy().then(function(leaf){
+    policy=leaf;
+    return Promise.all([
+      geminiPage('https://gemini.google.com/?hl=en-US',0),
+      fetch('https://gemini.google.com/_/BardChatUi/data/batchexecute','POST',rpcBody),
+      fetch('https://www.google.com/'),
+      fetch('https://www.cloudflare.com/cdn-cgi/trace')
+    ]);
+  }).then(function(results){
+    var web=results[0],rpc=results[1],google=results[2],trace=results[3];
+    var region=regionFromRPC(rpc.body),w=inspectWeb(web),signals=pageSignals(web.body);
+    var ipMatch=trace.body.match(/^ip=([0-9a-f:.]+)\s*$/im), locMatch=trace.body.match(/^loc=([A-Z]{2})\s*$/m);
+    var ip=trace.code===200&&ipMatch?ipMatch[1]:'';
+    var geo=countryStatus(region,supportedRegions);
+    var result=evaluate(w,web,rpc,region,signals,google,ip,geo);
+    finish(['选择：'+selected,'实际指定：'+policy,'出口 IP：'+(ip||'未取得')+(locMatch?' / '+locMatch[1]:''),'','结果：'+result,'','Gemini 网页：'+describe(web),'网页识别：'+w.text,'页面地区码：'+(signals.codes.join(', ')||'未识别'),'功能标记：'+signals.ed+' / '+signals.xg,'Google 识别位置：'+(region||'未取得'),'地区接口：'+describe(rpc),'Google 搜索：'+describe(google)+(google.location?'\n跳转：'+google.location.slice(0,180):''),web.location?'Gemini 跳转：'+web.location.slice(0,180):'','版本：v1.2.0（匿名预检，不保证登录及生成）'].filter(function(x){return x!==null;}).join('\n'));
+  }).catch(function(e){finish('检测失败：'+String(e&&e.message||e)+'\n版本：v1.2.0');});
 })();
