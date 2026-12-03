@@ -1,4 +1,4 @@
-/* GeminiCheck.js | v1.3.0 | Quantumult X
+/* GeminiCheck.js | v1.3.1 | Quantumult X
  * Anonymous generation probe (not authenticated eligibility).
  * Based on protocol details from https://github.com/muyni233/gemini-2api-server
  * Upstream license reproduced below.
@@ -29,14 +29,14 @@ SOFTWARE.
 
 */
 async function checkGemini(env, task, done, log) {
-  const VERSION="v1.3.0", title="Gemini 解锁检测（游客）", root="https://gemini.google.com";
+  const VERSION="v1.3.1", title="Gemini 解锁检测（游客）", root="https://gemini.google.com";
   const policy=typeof env.params==="string"?env.params.trim():"";
   let finished=false;
   function finish(result,reason) {
     if(finished)return;
     finished=true;
     log("[GeminiCheck "+VERSION+"] "+policy+" | "+result+" | "+reason);
-    done({title:title,message:result+"\n节点："+(policy||"未指定")+"\n版本："+VERSION});
+    done({title:title,message:result+(result==="检测失败"?"\n原因："+reason:"")+"\n节点："+(policy||"未指定")+"\n版本："+VERSION});
   }
   if(!policy){finish("检测失败","请从节点交互菜单执行");return;}
   const ua="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
@@ -128,7 +128,9 @@ async function checkGemini(env, task, done, log) {
     log("[GeminiCheck "+VERSION+"] RPC frames="+parsed.frames+" errors="+parsed.errors.join(",")+" completion="+parsed.completion+" malformed="+parsed.malformed);
     if(parsed.errors.indexOf(1060)>=0){finish("未解锁","RPC 1060: 当前网络被临时限制");return;}
     if(parsed.errors.indexOf(1037)>=0){finish("未解锁","RPC 1037: 当前匿名使用额度受限");return;}
-    if(parsed.errors.length||parsed.malformed||parsed.completion===1){finish("检测失败","RPC 错误或不完整响应");return;}
+    if(parsed.errors.length){finish("检测失败","RPC "+parsed.errors.join(", ")+"（"+(parsed.errors.indexOf(1052)>=0?"协议或模型不兼容":parsed.errors.indexOf(1013)>=0?"服务端临时异常":"服务端拒绝，原因待查")+"）");return;}
+    if(parsed.malformed){finish("检测失败","RPC 响应格式解析异常");return;}
+    if(parsed.completion===1){finish("检测失败","生成响应未完整结束");return;}
     if(parsed.text.indexOf(nonce)>=0){finish("已解锁","Gemini 真实匿名生成返回随机校验码");return;}
     finish("检测失败","未收到匹配的真实生成回复");
   }catch(e){finish("检测失败",String(e&&(e.error||e.message)||e).slice(0,180));}
