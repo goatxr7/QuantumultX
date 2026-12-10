@@ -1,0 +1,4 @@
+# WeChatNoAD v1.0.0 | Quantumult X filter
+# Source: RuC6 / Kelee, user-provided rule.
+# Optional: affects wxs.qq.com and all its subdomains, including outside official accounts.
+HOST-SUFFIX,wxs.qq.com,REJECT
