@@ -1,0 +1,14 @@
+# QQMusicNoAD v1.0.0 | Quantumult X filter
+# Domain list: Kelee (可莉), QQ音乐去广告, user-provided screenshot.
+# Exact hosts only; no MITM needed for this list.
+HOST,adstats.tencentmusic.com,REJECT
+HOST,ad.tencentmusic.com,REJECT
+HOST,adcdn.tencentmusic.com,REJECT
+HOST,adcdn6.tencentmusic.com,REJECT
+HOST,adexpo.tencentmusic.com,REJECT
+HOST,adclick.tencentmusic.com,REJECT
+HOST,mc.tencentmusic.com,REJECT
+HOST,monitor.music.qq.com,REJECT
+HOST,tmead.y.qq.com,REJECT
+HOST,tmeadbak.y.qq.com,REJECT
+HOST,tmeadquic.y.qq.com,REJECT
