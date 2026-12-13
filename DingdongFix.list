@@ -9,3 +9,4 @@ host, apiinit.amap.com, direct
 host, restapi.amap.com, direct
 host, adiu.amap.com, direct
 host, amdc.m.taobao.com, direct
+host, apsrgeo.amap.com, direct
