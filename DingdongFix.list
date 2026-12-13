@@ -2,6 +2,7 @@ host, maicai.api.ddxq.mobi, direct
 host, gw.api.ddxq.mobi, direct
 host, user.api.ddxq.mobi, direct
 host, pubgw.api.ddxq.mobi, direct
+host-suffix, api.ddxq.mobi, direct
 host, ddfs-public.ddimg.mobi, direct
 host, aboard.apilocate.amap.com, direct
 host, apiinit.amap.com, direct
