@@ -1,0 +1,15 @@
+# Dingdong Maicai - network/location compatibility exceptions
+# Quantumult X filter_remote; put first, inserted-resource=true.
+# Candidate exceptions, not verified on device. Shared SDK hosts affect other apps too.
+# Preserve tracking/ad-only domains; do not whitelist all amap.com or all HTTPDNS IP ranges.
+HOST,maicai.api.ddxq.mobi,DIRECT
+HOST,gw.api.ddxq.mobi,DIRECT
+HOST,user.api.ddxq.mobi,DIRECT
+HOST,pubgw.api.ddxq.mobi,DIRECT
+HOST,ddfs-public.ddimg.mobi,DIRECT
+# Location / initialization / reverse geocoding candidates
+HOST,aboard.apilocate.amap.com,DIRECT
+HOST,apiinit.amap.com,DIRECT
+HOST,restapi.amap.com,DIRECT
+HOST,adiu.amap.com,DIRECT
+HOST,amdc.m.taobao.com,DIRECT
