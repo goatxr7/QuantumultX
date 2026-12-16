@@ -1,6 +1,16 @@
-# TencentVideoSplashNoAD v1.0.0 | Quantumult X
-# Optional ad-delivery domain supplement; may affect other Tencent apps.
-# Reference: https://github.com/May-3/adblock-rules
+# TencentVideoNoAD v1.1.0 | Quantumult X filter
+# Stable legacy subscription path: TencentVideoSplashNoAD.list
+# References: https://github.com/Thelongdarkorg/loon-plugins/blob/main/tencentvideo_splash_ad_block.plugin
+# https://github.com/May-3/adblock-rules
+# Shared GDT / delivery rules also affect other Tencent apps.
+HOST,ad.tencentvideo.com,REJECT
+HOST,adstats.tencentvideo.com,REJECT
 HOST,iacc.qq.com,REJECT
 HOST,iacc.rec.qq.com,REJECT
 HOST,rdelivery.qq.com,REJECT
+HOST,pgdt.gtimg.cn,REJECT
+HOST-SUFFIX,gdtimg.com,REJECT
+HOST-SUFFIX,ugdtimg.com,REJECT
+HOST-SUFFIX,gdt.qq.com,REJECT
+HOST,amsweb-cdn-gz-1258344696.file.myqcloud.com,REJECT
+HOST,wallpaper-1258344696.file.myqcloud.com,REJECT
