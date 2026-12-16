@@ -1,0 +1,6 @@
+# TencentVideoSplashNoAD v1.0.0 | Quantumult X
+# Optional ad-delivery domain supplement; may affect other Tencent apps.
+# Reference: https://github.com/May-3/adblock-rules
+HOST,iacc.qq.com,REJECT
+HOST,iacc.rec.qq.com,REJECT
+HOST,rdelivery.qq.com,REJECT
