@@ -1,5 +1,5 @@
 /*
- * QQMusicNoAD v1.2.0 | Quantumult X
+ * QQMusicNoAD v1.3.0 | Quantumult X
  * Maintainer: goatxr7
  * Independent conservative implementation, informed by:
  * https://github.com/ddddsj1321918923/QuantumultX-QQMusic-AdBlock
@@ -9,6 +9,7 @@
 (function () {
   "use strict";
   var output = {};
+  var diagnostic = "pass";
   try {
     if (typeof $response === "undefined" || typeof $response.body !== "string") {
       $done({});
@@ -102,8 +103,12 @@
       }
     });
     if (changed) output = {body: JSON.stringify(res)};
+    diagnostic = changed ? "modified" : "no matching ad fields";
   } catch (_) {
     output = {};
+    diagnostic = "parse/processing failed; passed through";
   }
+  // Local QX log only. Never log URLs, headers, request bodies or account data.
+  try { console.log("[QQMusicNoAD v1.3.0] " + diagnostic); } catch (_) {}
   $done(output);
 })();
