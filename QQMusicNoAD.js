@@ -1,5 +1,5 @@
 /*
- * QQMusicNoAD v1.0.0 | Quantumult X
+ * QQMusicNoAD v1.2.0 | Quantumult X
  * Maintainer: goatxr7
  * Independent conservative implementation, informed by:
  * https://github.com/ddddsj1321918923/QuantumultX-QQMusic-AdBlock
@@ -35,11 +35,13 @@
     }
 
     var changed = false;
-    var adHosts = /^(?:ad|adstats|adcdn|adcdn6|adexpo|adclick)\.tencentmusic\.com$|^(?:tmead|tmeadbak|tmeadquic)\.y\.qq\.com$/i;
+    var adHosts = /^(?:ad|adstats|adcdn|adcdn6|adexpo|adclick)\.tencentmusic\.com$|^(?:tmead|tmeadbak|tmeadquic|tmeadcomm)\.y\.qq\.com$/i;
     function adUrl(v) {
       if (typeof v !== "string") return false;
       var m = v.match(/^(?:https?:)?\/\/([^\/?#:]+)(?::\d+)?(?:[\/?#]|$)/i);
-      return !!m && adHosts.test(m[1]);
+      return !!m && (adHosts.test(m[1]) ||
+        /^(?:pgdt\.gtimg\.cn|(?:[^.]+\.)*(?:gdtimg\.com|ugdtimg\.com|gdt\.qq\.com)|rdelivery\.qq\.com)$/i.test(m[1]) ||
+        /^https?:\/\/y\.gtimg\.cn\/music\/common\/{1,2}upload\/(?:t_splash_info\/|(?:kg_ad|targeted_ads)(?:[\/_.-]|[0-9]|$))/i.test(v));
     }
     function adId(v) {
       return (typeof v === "number" && Number.isFinite(v) && v > 0) ||
@@ -50,7 +52,7 @@
       if (!obj(card)) return false;
       if (["adid","ad_id","adId"].some(function (k) { return adId(card[k]); })) return true;
       if (["is_ad","isAd","is_advertisement"].some(function (k) { return adFlag(card[k]); })) return true;
-      var fields = ["clickurl","click_url","exposeurl","expose_url","url","jump_url","jumpUrl"];
+      var fields = ["clickurl","click_url","exposeurl","expose_url","url","jump_url","jumpUrl","image_url","imageUrl","pic_url","picUrl"];
       return [card, card.miscellany].some(function (node) {
         return obj(node) && fields.some(function (k) { return adUrl(node[k]); });
       });
@@ -58,7 +60,7 @@
     // Limit changes to UI-shaped containers, not arbitrary response fields.
     function cleanUI(node, depth) {
       if (!obj(node) || depth > 8) return;
-      ["ad_config","ad_list","ad_info"].forEach(function (key) {
+      ["ad_config","ad_list","ad_info","splash_ad","splash_ad_list","popup_ad","popup_ads"].forEach(function (key) {
         if (Array.isArray(node[key]) && node[key].length) {
           node[key] = []; changed = true;
         } else if (obj(node[key]) && Object.keys(node[key]).length) {
@@ -70,8 +72,11 @@
         if (kept.length !== node.v_card.length) { node.v_card = kept; changed = true; }
       }
       if (Array.isArray(node.v_niche)) {
+        var niches = node.v_niche.filter(function (n) { return !isAd(n); });
+        if (niches.length !== node.v_niche.length) { node.v_niche = niches; changed = true; }
         node.v_niche.forEach(function (n) { cleanUI(n, depth + 1); });
       }
+      if (obj(node.shelf)) cleanUI(node.shelf, depth + 1);
     }
     if (obj(res)) Object.keys(res).forEach(function (key) {
       if (!/^req(?:_\d+)?$/.test(key)) return;
@@ -90,7 +95,7 @@
         return;
       }
       // GetFocus: preserve ordinary carousel content. Filter only marked cards.
-      if (/^GetFocus$/i.test(method)) cleanUI(item.data, 0);
+      if (/^GetFocus$/i.test(method) || Array.isArray(item.data.v_card) || Array.isArray(item.data.v_niche)) cleanUI(item.data, 0);
       // Fallback when QX cannot expose POST body: only UI shelf-shaped data.
       if (obj(item.data.shelf) && (Array.isArray(item.data.shelf.v_card) || Array.isArray(item.data.shelf.v_niche))) {
         cleanUI(item.data.shelf, 0);
