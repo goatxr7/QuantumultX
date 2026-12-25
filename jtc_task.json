@@ -1,0 +1,7 @@
+{
+  "name": "捷停车",
+  "description": "每日08:32签到，视频任务默认关闭",
+  "task": [
+    "32 8 * * * https://raw.githubusercontent.com/Tag36/Surge/refs/heads/main/jtc.js, tag=捷停车自动签到, enabled=true"
+  ]
+}
